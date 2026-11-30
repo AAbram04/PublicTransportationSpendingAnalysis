@@ -72,7 +72,7 @@ END {
   "missing_percentage"
 
   for(i = 1; i <= field_count; i++){
-    percent = rows ? 100 * missing[i] / rows : 0
+    percent = rows ? 100 * missing[i] / rows : 0 
 
     printf "%s\t%d\t%d\t%.2f%%\n", \
     header[i], \
@@ -100,6 +100,34 @@ END { print "Step 1 IDs: padded Legacy=" padL+0 ", padded NTD=" padN+0 ", missin
 ' "$CLEAN" > "$TMP" 2> "$MSG" || fail "Step 1 awk failed"
 mv "$TMP" "$CLEAN"
 log "$(cat "$MSG")"
+
+# 1 cont. invalid state codes
+# agencies (same NTD ID) appear on multiple rows, depending on mode. if row has invalid state --> use the state from that agency's other rows, if they all agree on exactly one valid state, otherwise send row to rejected.tsv. Pass 1 (FNR == NR): learn each NTD ID's valid state(s). Pass 2: fix and print.
+awk -F'\t' -v OFS='\t' -v rej="$REJECTED" '
+FNR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; S = col["State"]; N = col["NTD ID"] }
+FNR == NR {
+    if (FNR > 1 && $S ~ /^(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|PR|GU|AS|VI|MP)$/) {
+        key = $N "\t" $S
+        if (!(key in seen)) { seen[key] = 1; nstates[$N]++; state[$N] = $S }
+    }
+    next
+}
+FNR == 1 { print; next }
+$S !~ /^(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|PR|GU|AS|VI|MP)$/ {
+    if (nstates[$N] == 1) {
+        print "Step 1 cont fixed state: line " FNR ", " $1 " (NTD ID " $N "): " $S " -> " state[$N] > "/dev/stderr"
+        $S = state[$N]; fixed++
+    } else {
+        print "Step 1 cont rejected: line " FNR ", " $1 " (NTD ID " $N "): invalid state " $S ", no single valid state for this agency" > "/dev/stderr"
+        print "invalid state", $0 > rej; bad++
+        next
+    }
+}
+{ print }
+END { print "Step 1 cont states: fixed=" fixed + 0 ", rejected=" bad + 0 > "/dev/stderr" }
+' "$CLEAN" "$CLEAN" > "$TMP" 2> "$MSG" || fail "Step 1b awk failed"
+mv "$TMP" "$CLEAN"
+while IFS= read -r line; do log "$line"; done < "$MSG"
 
 # 2. drop 100% blank columns
 # FNR==NR is true only for the first file: pass 1 records which columns have a value,
@@ -148,6 +176,13 @@ empty=$(awk -F'\t' 'NR > 1 { for (i = 1; i <= NF; i++) if ($i != "") used[i] = 1
                     END { for (i = 1; i <= NF; i++) if (!(i in used)) n++; print n + 0 }' "$CLEAN")
 [ "$empty" -eq 0 ] || fail "Check: $empty empty columns remain"
 log "Check passed: no empty columns remain"
+
+
+badstates=$(awk -F'\t' 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "State") S = i; next }
+    $S !~ /^(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|PR|GU|AS|VI|MP)$/ { n++ }
+    END { print n + 0 }' "$CLEAN")
+[ "$badstates" -eq 0 ] || fail "Check: $badstates rows still have an invalid state code"
+log "Check passed: every state code is valid"
 
 rm -f "$MSG"
 log "Rows after cleaning: $clean_rows; rejected: $rej_rows"
