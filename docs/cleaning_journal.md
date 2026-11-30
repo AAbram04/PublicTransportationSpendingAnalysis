@@ -18,7 +18,7 @@
   (569 of them are Reduced Asset Reporters). NTD ID is never blank, and each NTD ID
   has exactly one Legacy ID value.
 - Decision:
-  - Zero-pad numeric IDs: Legacy → 4 digits, NTD → 5 digits.
+  - Zero-pad numeric IDs: Legacy --> 4 digits, NTD --> 5 digits.
   - Keep rural (e.g. 7R03-017) and tribal (e.g. 6T02) formats unchanged.
   - Leave blank Legacy IDs blank; add a "Legacy ID Missing" (Yes/No) column.
   - Any ID not matching a valid format is sent to rejected.tsv with the reason.
@@ -31,7 +31,7 @@
 - Verification: 0 short IDs remain; all IDs match a valid format; 0 rows rejected;
   row count unchanged (4,369).
 - Open question: 29 rows where the Legacy ID does not follow the usual NTD pattern
-  (e.g. 5222 → 50519, Minnesota agencies). Left unchanged.
+  (e.g. 5222 --> 50519, Minnesota agencies). Left unchanged.
 
 
 ## Step 2: Drop empty columns
@@ -62,7 +62,7 @@ cleaned file is never produced silently. Checks:
   "ERROR: Check: expected 34 columns, found 33" and exit status 1.
 
 ## Testing
-- Missing input: renamed the raw CSV and ran the script → "ERROR: Raw file missing
+- Missing input: renamed the raw CSV and ran the script --> "ERROR: Raw file missing
   or empty", exit status 1, no cleaned file produced.
-- Rerun safety: ran the script twice in a row → identical results (4,369 rows,
+- Rerun safety: ran the script twice in a row --> identical results (4,369 rows,
   33 columns, 0 rejected). Each run rebuilds from the raw file and starts a fresh log.
