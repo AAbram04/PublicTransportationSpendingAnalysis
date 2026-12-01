@@ -36,6 +36,7 @@ run_step() {
 }
 
 run_step ./scripts/02_clean.sh
+run_step ./scripts/cost_per_hour.sh
 run_step ./scripts/labor_analysis.sh
 run_step ./scripts/03_analyze.sh
 
