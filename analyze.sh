@@ -35,6 +35,7 @@ run_step() {
     "$1" 2>&1 | tee -a "$RUNLOG" || fail "$1 failed"
 }
 
+run_step ./scripts/01_inspect.sh
 run_step ./scripts/02_clean.sh
 run_step ./scripts/cost_per_hour.sh
 run_step ./scripts/labor_analysis.sh

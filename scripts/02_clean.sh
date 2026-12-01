@@ -33,13 +33,37 @@ log "Raw file: $RAW ($(awk 'END { print NR - 1 }' "$RAW") data rows)"
 grep -q '""' "$RAW" && fail "Raw file has escaped quotes; Step 0 cannot handle them"
 grep -q "$(printf '\t')" "$RAW" && fail "Raw file already contains tabs"
 
-awk -F'"' -v OFS='' '{ for (i = 1; i <= NF; i += 2) gsub(/,/, "\t", $i); print }' "$RAW" > "$CLEAN"
+awk -F'"' -v OFS='' '{ sub(/\r$/, ""); for (i = 1; i <= NF; i += 2) gsub(/,/, "\t", $i); print }' "$RAW" > "$CLEAN"
 
 badrows=$(awk -F'\t' 'NF != 49 { n++ } END { print n + 0 }' "$CLEAN")
 [ "$badrows" -eq 0 ] || fail "Step 0: $badrows rows do not have 49 fields"
 log "Step 0 CSV->TSV: all $(awk 'END { print NR }' "$CLEAN") lines have 49 fields"
 
+
 #Record any missing values before columns are dropped
+awk -F'\t' -v OFS='\t' -v rej="$REJECTED" '
+NR == 1 {
+    for (i = 1; i <= NF; i++) name[i] = $i
+    print; next
+}
+{
+    bad = ""
+    for (i = 8; i <= 47; i++) {
+        if (i == 10 || i == 11) continue                  # Mode and TOS are text
+        if (i >= 13 && i % 2 == 0) continue               # "... Questionable" flag columns
+        if ($i !~ /^-?[0-9]+$/) { bad = name[i] " = \"" $i "\""; break }
+    }
+    if (bad != "") {
+        print "Step 0b rejected: line " NR ", " $1 ": " bad > "/dev/stderr"
+        print "non-numeric value: " bad, $0 > rej; n++
+        next
+    }
+    print
+}
+END { print "Step 0b number columns: rejected=" n + 0 > "/dev/stderr" }
+' "$CLEAN" > "$TMP" 2> "$MSG" || fail "Step 0b awk failed"
+mv "$TMP" "$CLEAN"
+while IFS= read -r line; do log "$line"; done < "$MSG"
 awk -F '\t' -v OFS='\t' '
 NR == 1 {
   field_count = NF
@@ -187,3 +211,7 @@ log "Check passed: every state code is valid"
 rm -f "$MSG"
 log "Rows after cleaning: $clean_rows; rejected: $rej_rows"
 log "Cleaning finished: $CLEAN"
+
+
+
+# reject rows with non nums values in number columns
