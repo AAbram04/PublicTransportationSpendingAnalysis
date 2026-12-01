@@ -1,32 +1,38 @@
 #!/usr/bin/env bash
-# Usage: ./split_questionable.sh input.csv [output_dir]
+# Usage: ./scripts/split_questionable.sh input.(csv|tsv) [output_dir]
 #
-# Splits a CSV into two files based on the "Any data questionable?" column
-# (a row is also treated as questionable if any of the individual
-# "... Questionable" columns has a value in it):
-#   <name>_clean.csv         rows with NO questionable data
-#   <name>_questionable.csv  rows WITH questionable data
-# Both files keep the original header row. Rows are copied exactly as they
-# appear in the input. Output goes next to the input file unless you give
-# an output_dir.
+# Splits a data file into two files based on the "Any data questionable?"
+# column (a row is also treated as questionable if any individual
+# "... Questionable" column has a value in it):
+#   <name>_no_questionable.<ext>    rows with NO questionable data
+#   <name>_questionable_only.<ext>  rows WITH questionable data
+# Works on comma-separated (.csv) or tab-separated (.tsv) files; the delimiter
+# is chosen from the file extension. Both outputs keep the header row, and rows
+# are copied exactly as they appear in the input. Output goes next to the input
+# file unless you give an output_dir. The input file is never modified.
 
 file="$1"
 if [[ -z "$file" || ! -f "$file" ]]; then
-  echo "Usage: $0 input.csv [output_dir]" >&2
+  echo "Usage: $0 input.csv|input.tsv [output_dir]" >&2
   exit 1
 fi
 
 outdir="${2:-$(dirname "$file")}"
 mkdir -p "$outdir" || exit 1
 
-base="$(basename "$file")"
-base="${base%.*}"
-clean="$outdir/${base}_clean.csv"
-quest="$outdir/${base}_questionable.csv"
+name="$(basename "$file")"
+ext="${name##*.}"
+base="${name%.*}"
+if [[ "${ext,,}" == "tsv" ]]; then delim="tab"; else delim="comma"; fi
 
-awk -v clean="$clean" -v quest="$quest" '
-# Split one CSV line into f[1..nf], respecting "quoted, fields" and "" escapes
+clean="$outdir/${base}_no_questionable.${ext}"
+quest="$outdir/${base}_questionable_only.${ext}"
+
+awk -v clean="$clean" -v quest="$quest" -v delim="$delim" '
+# Split one line into f[1..nf]. Tab files: plain split. CSV files: respect
+# "quoted, fields" and "" escapes.
 function parse(line,    i, c, inq, cur) {
+  if (delim == "tab") { nf = split(line, f, "\t"); return }
   nf = 0; cur = ""; inq = 0
   for (i = 1; i <= length(line); i++) {
     c = substr(line, i, 1)
@@ -49,7 +55,7 @@ function parse(line,    i, c, inq, cur) {
 
   if (NR == 1) {                         # header row: find the questionable columns
     for (i = 1; i <= nf; i++) {
-      h = tolower(f[i]); gsub(/^[ \t]+|[ \t]+$/, "", h)
+      h = tolower(f[i]); gsub(/^[ \t]+|[ \t\r]+$/, "", h)
       if (h == "any data questionable?") anycol = i
       else if (h ~ /questionable$/)      qcols[++nq] = i
     }
@@ -64,11 +70,11 @@ function parse(line,    i, c, inq, cur) {
 
   isq = 0
   if (anycol) {
-    v = tolower(f[anycol]); gsub(/^[ \t]+|[ \t]+$/, "", v)
+    v = tolower(f[anycol]); gsub(/^[ \t]+|[ \t\r]+$/, "", v)
     if (v == "yes") isq = 1
   }
   for (k = 1; k <= nq && !isq; k++) {
-    v = f[qcols[k]]; gsub(/^[ \t]+|[ \t]+$/, "", v)
+    v = f[qcols[k]]; gsub(/^[ \t]+|[ \t\r]+$/, "", v)
     if (v != "") isq = 1
   }
 
@@ -76,6 +82,6 @@ function parse(line,    i, c, inq, cur) {
   else     { print $0 > clean; nclean++ }
 }
 END {
-  printf "Clean rows:        %d  -> %s\n", nclean, clean
-  printf "Questionable rows: %d  -> %s\n", nquest, quest
+  printf "Rows without questionable data: %d  -> %s\n", nclean, clean
+  printf "Questionable rows:              %d  -> %s\n", nquest, quest
 }' "$file"
