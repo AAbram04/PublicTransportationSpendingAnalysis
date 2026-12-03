@@ -51,10 +51,7 @@ All money columns are US dollars for 2020.
 | Total | total operating expense | 637 |
 | Purchased Transportation Reported Separately | contractor cost reported outside Total | 4,318 |
 
-None of the expense columns are blank. The zeros are real: Rural and Reduced reporters
-put everything in "Reduced Reporter Expenses" and leave the categories at 0.
-Labor (used in Q2) = Operators Wages + Other Salaries & Wages + Operators Paid Absences
-+ Other Paid Absences + Fringe Benefits.
+None of the expense columns are blank. The zeros are real: Rural and Reduced reporters put everything in "Reduced Reporter Expenses" and leave the categories at 0. Labor (used in Q2) = Operators Wages + Other Salaries & Wages + Operators Paid Absences + Other Paid Absences + Fringe Benefits.
 In 51 rows the categories don't add up to Total (47 PT, 3 TX, 1 shifted row).
 
 ## Questionable flag columns
@@ -79,4 +76,4 @@ IP Inclined Plane, CC Cable Car, TR Aerial Tramway, PB Publico, AR Alaska Railro
 
 ## TOS (type of service)
 DO Directly Operated by the agency, PT Purchased Transportation (contracted out),
-TX Taxi, TN Transportation Network Company (e.g. Uber / Lyft).
+TX Taxi, TN Transportation Network Company (ex: Uber, Lyft).
