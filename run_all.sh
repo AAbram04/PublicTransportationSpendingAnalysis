@@ -5,8 +5,8 @@ set -euo pipefail
 RAW="data/raw/Operating_Expenses_by_Type_2020.csv"
 RUNLOG="logs/run.log"
 
-if [ ! -f "analyze.sh" ] || [ ! -d "scripts" ]; then
-    echo "ERROR: run this from the project folder: ./analyze.sh" >&2
+if [ ! -f "run_all.sh" ] || [ ! -d "scripts" ]; then
+    echo "ERROR: run this from the project folder: ./run_all.sh" >&2
     exit 1
 fi
 
