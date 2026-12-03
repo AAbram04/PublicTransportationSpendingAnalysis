@@ -40,6 +40,7 @@ run_step ./scripts/02_clean.sh
 run_step ./scripts/cost_per_hour.sh
 run_step ./scripts/labor_analysis.sh
 run_step ./scripts/questionable_compare.sh
+run_step ./scripts/charts.sh
 run_step ./scripts/03_analyze.sh
 
 log "Workflow completed successfully"
