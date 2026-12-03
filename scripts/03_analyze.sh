@@ -27,8 +27,10 @@ NR == 1 {
     hours_col = column["Vehicle Revenue Hours"]
     
 
-    print "state", "records", "valid_hours", "invalid_hours", "total_vehical_revenue_hours",\
-            "popluation", "hours_per_1000_people"
+pop_col = column["Primary UZA Population"]     # look it up by name instead of $8
+
+    print "state", "records", "valid_hours", "missing_hours", "invalid_hours", "total_vehical_revenue_hours",\
+        "popluation", "hours_per_1000_people"
     
     next
 }
@@ -36,7 +38,7 @@ NR == 1 {
 {
     state = $state_col
     hours = $hours_col
-    population = $8
+    population = $pop_col
     
     if (state == "")
         next
@@ -54,7 +56,15 @@ NR == 1 {
     }
 
     if (population ~ /^[0-9]+(\.[0-9]+)?$/ && population > 0) {
-        state_population[state] = population
+        # theres no area name in the data so the population number is the area id
+        key = state "|" population
+        if (!(key in seen_area)) {
+            seen_area[key] = 1
+            state_population[state] += population
+        }
+        # only hours from urban agencies go in the rate, rural ones have no population (0)
+        if (hours ~ /^[0-9]+(\.[0-9]+)?$/)
+            urban_hours[state] += hours
     }
 }
 
@@ -62,7 +72,7 @@ END {
     for (state in records) {
         if (state_population[state] > 0) {
             population = state_population[state]
-            rate = 1000 * total_hours[state] / population
+            rate = 1000 * urban_hours[state] / population
         }
         else {
             population = ""
