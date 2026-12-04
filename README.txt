@@ -15,7 +15,7 @@ WHAT IT DOES
 DATA
   the dataset is NOT included. put the csv here before running:
       data/raw/Operating_Expenses_by_Type_2020.csv
-  source: ____
+  source: https://www.apta.com/news-research/public-transit-statistics/national-transit-database-tables/
   sha-256 of the file we used: a815d3f36cb3c2f7ce7a0670fb9655efa25eaba212eef79366be7c20423b471f
   the raw file is only read, never changed
 
