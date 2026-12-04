@@ -3,19 +3,34 @@
 
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-
-CLEAN="$ROOT/data/clean/expenses_clean.tsv"
-OUT="$ROOT/output"
-LOG="$ROOT/logs"
-
-if [[ ! -r "$CLEAN" ]]; then
-    echo "ERROR: cleaned dataset has not been found."
-    echo "./scripts/02_clean.sh should be run first."
+if [[ ! -f "scripts/03_analyze.sh" ]]; then
+    echo "ERROR: run this script from the project folder: ./scripts/03_analyze.sh" >&2
     exit 1
 fi
 
-mkdir -p "$OUT" "$LOG"
+CLEAN="data/clean/expenses_clean.tsv"
+OUT="output"
+LOG="logs/analysis.log"
+
+
+mkdir -p "$OUT" logs
+rm -f "$LOG" 
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
+fail() { log "ERROR: $*" >&2; exit 1;}
+
+if [[ ! -r "$CLEAN" ]]; then
+    fail "cleaned dataset has not been found. ./scripts/02_clean.sh should be run first."
+fi
+
+log "Input: $CLEAN ($(awk 'END { print NR -1 }' "$CLEAN") rows)"
+
+# every column this script uses must exist in the header
+for name in "State" "Vehicle Revenue Hours" "Primary UZA Population"; do
+    awk -F '\t' -v name="$name" 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == name) found = 1; exit } END { exit !found }' "$CLEAN" || fail "Required column missing: $name"
+done
+log "Check passed: all required columns are present"
+
 
 #Compare the vehical revenue hours with Primary UZA Population by state
 awk -F '\t' -v OFS='\t' '
@@ -29,8 +44,8 @@ NR == 1 {
 
 pop_col = column["Primary UZA Population"]     # look it up by name instead of $8
 
-    print "state", "records", "valid_hours", "missing_hours", "invalid_hours", "total_vehical_revenue_hours",\
-        "popluation", "hours_per_1000_people"
+     print "state", "records", "valid_hours", "missing_hours", "invalid_hours", "total_vehicle_revenue_hours",\
+        "population", "hours_per_1000_people"
     
     next
 }
@@ -89,8 +104,13 @@ END {
     IFS= read -r header
     printf '%s\n' "$header"
     sort -t $'\t' -k1,1
-} > "$OUT/hours_vs_population.tsv"
+} > "$OUT/hours_vs_population.tsv" || fail "state summary failed"
 
+#check that every cleaned row is counted once in the state table
+clean_rows=$(awk 'END { print NR - 1 }' "$CLEAN")
+table_rows=$(awk -F'\t' 'NR > 1 { n += $2 } END { print n + 0 }' "$OUT/hours_vs_population.tsv")
+[[ "$table_rows" -eq "$clean_rows" ]] || fail "Check: state table counts $table_rows rows, cleaned file has $clean_rows"
+log "Check passed: state table counts all $clean_rows rows ($(awk 'END { print NR -1}' "$OUT/hours_vs_population.tsv") states)"
 
 #Find unusual patterns
 awk -F '\t' '
@@ -102,9 +122,9 @@ NR == 1 {
 }
 
 {
-    state[count] = $1
-    population[count] = $7
-    rate[count] = $8
+    state[count] = $column["state"]
+    population[count] = $column["population"]
+    rate[count] = $column["hours_per_1000_people"]
 
     if (population[count] == "" || population[count] == 0) {
         missing_population[count] = 1
@@ -154,11 +174,7 @@ END {
     print "Missing population values were excluded from comparisons."
 
 }
-' "$OUT/hours_vs_population.tsv" > "$OUT/trends_and_unusual_patterns.txt"
+' "$OUT/hours_vs_population.tsv" > "$OUT/trends_and_unusual_patterns.txt" || fail "unusual patterns check has failed"
 
-{
-    echo "Analysis completed successfully."
-    echo "Input: $CLEAN"
-    echo "Population source: Primary UZA Population"
-    echo "Raw CSV was not modified."
-} > "$LOG/analysis.log"
+log "Report: $OUT/trends_and_unusual_patterns.txt"
+log "Analysis completed successfully."
